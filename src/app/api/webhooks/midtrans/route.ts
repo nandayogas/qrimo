@@ -12,7 +12,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // 1. Verifikasi signature SHA-512 (timing-safe).
 // 2. Status dan nominal diambil ulang dari API Midtrans (sumber kebenaran).
 // 3. Nominal harus sama dengan tagihan.
-// 4. Status final tidak pernah berubah lagi; aktivasi paket hanya sekali.
+// 4. SUCCESS tidak pernah berubah lagi; aktivasi paket hanya sekali.
+//    FAILED/EXPIRED/CANCELLED masih boleh menjadi SUCCESS, karena pembeli bisa
+//    mencoba lagi dengan order yang sama setelah percobaan pertama ditolak.
 export async function POST(req: Request) {
   const body = await readJson(req);
   if (!body || typeof body !== "object") return jsonError(400, "Body tidak valid");
@@ -37,7 +39,7 @@ export async function POST(req: Request) {
 
   const payment = await db.payment.findUnique({ where: { externalId: orderId } });
   if (!payment) return jsonError(404, "Order tidak ditemukan");
-  if (payment.status !== "PENDING") return jsonOk({ ok: true, idempotent: true, status: payment.status });
+  if (payment.status === "SUCCESS") return jsonOk({ ok: true, idempotent: true, status: payment.status });
 
   let remote;
   try {
@@ -58,10 +60,10 @@ export async function POST(req: Request) {
   if (next === "PENDING") return jsonOk({ ok: true, status: next });
 
   await db.$transaction(async (tx) => {
-    // updateMany dengan syarat status = PENDING membuat aktivasi hanya terjadi sekali,
+    // updateMany dengan syarat status membuat aktivasi hanya terjadi sekali,
     // meskipun notifikasi datang dua kali bersamaan.
     const result = await tx.payment.updateMany({
-      where: { id: payment.id, status: "PENDING" },
+      where: { id: payment.id, status: next === "SUCCESS" ? { not: "SUCCESS" } : "PENDING" },
       data: {
         status: next,
         providerTxId: remote.transaction_id,
