@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://qrimo:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}@db:5432/qrimo?schema=public
+    ports:
+      - "127.0.0.1:3000:3000"   # hanya lokal; taruh reverse proxy (TLS) di depannya
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qrimo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: qrimo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Tidak dipublikasikan ke host. Hanya dapat diakses container app.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qrimo -d qrimo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:

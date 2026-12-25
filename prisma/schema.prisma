@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum QrStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  EXPIRED
+  CANCELLED
+}
+
+model Plan {
+  id           String    @id
+  name         String
+  priceIdr     Int?      // null = hubungi sales
+  dynamicLimit Int
+  apiEnabled   Boolean   @default(false)
+  highlight    Boolean   @default(false)
+  description  String
+  sortOrder    Int       @default(0)
+  users        User[]
+  payments     Payment[]
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  role          Role      @default(USER)
+  planId        String    @default("free")
+  planExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+  plan          Plan      @relation(fields: [planId], references: [id])
+  sessions      Session[]
+  qrCodes       QrCode[]
+  apiKeys       ApiKey[]
+  payments      Payment[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model QrCode {
+  id          String     @id @default(cuid())
+  shortCode   String     @unique
+  ownerId     String
+  title       String
+  type        String
+  destination String
+  campaign    String?
+  status      QrStatus   @default(ACTIVE)
+  expiresAt   DateTime?
+  fgColor     String     @default("#0F172A")
+  bgColor     String     @default("#FFFFFF")
+  ecc         String     @default("M")
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  scans       QrScanEvent[]
+
+  @@index([ownerId, deletedAt])
+}
+
+model QrScanEvent {
+  id          String   @id @default(cuid())
+  qrCodeId    String
+  visitorHash String
+  country     String?
+  device      String
+  browser     String
+  os          String
+  referrer    String?
+  isSimulated Boolean  @default(false)
+  scannedAt   DateTime @default(now())
+  qrCode      QrCode   @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+
+  @@index([qrCodeId, scannedAt])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  label      String
+  prefix     String
+  keyHash    String    @unique
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  userId       String
+  planId       String
+  amountIdr    Int
+  externalId   String        @unique
+  providerTxId String?       @unique
+  status       PaymentStatus @default(PENDING)
+  createdAt    DateTime      @default(now())
+  paidAt       DateTime?
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan         Plan          @relation(fields: [planId], references: [id])
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorEmail String?
+  action     String
+  entity     String
+  detail     String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
