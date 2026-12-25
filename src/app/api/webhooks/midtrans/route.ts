@@ -2,11 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { jsonError, jsonOk, readJson } from "@/lib/http";
-import { audit } from "@/lib/audit";
-import { fetchTransactionStatus, mapMidtransStatus } from "@/lib/midtrans";
-
-const PLAN_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { settlePayment } from "@/lib/settle";
 
 // Alur keamanan:
 // 1. Verifikasi signature SHA-512 (timing-safe).
@@ -41,48 +37,13 @@ export async function POST(req: Request) {
   if (!payment) return jsonError(404, "Order tidak ditemukan");
   if (payment.status === "SUCCESS") return jsonOk({ ok: true, idempotent: true, status: payment.status });
 
-  let remote;
   try {
-    remote = await fetchTransactionStatus(orderId);
+    const status = await settlePayment(payment);
+    if (status === "MISMATCH") return jsonError(422, "Nominal tidak cocok");
+    return jsonOk({ ok: true, status });
   } catch (err) {
     // 502 agar Midtrans mengirim ulang notifikasi.
-    console.error("[webhook] gagal mengambil status", err);
+    console.error("[webhook] gagal memproses", err);
     return jsonError(502, "Gagal memverifikasi ke Midtrans");
   }
-
-  if (Math.round(Number(remote.gross_amount)) !== payment.amountIdr) {
-    await db.payment.update({ where: { id: payment.id }, data: { status: "FAILED" } });
-    await audit("PAYMENT_AMOUNT_MISMATCH", "Payment", `${orderId}: ${remote.gross_amount} != ${payment.amountIdr}`);
-    return jsonError(422, "Nominal tidak cocok");
-  }
-
-  const next = mapMidtransStatus(remote.transaction_status, remote.fraud_status);
-  if (next === "PENDING") return jsonOk({ ok: true, status: next });
-
-  await db.$transaction(async (tx) => {
-    // updateMany dengan syarat status membuat aktivasi hanya terjadi sekali,
-    // meskipun notifikasi datang dua kali bersamaan.
-    const result = await tx.payment.updateMany({
-      where: { id: payment.id, status: next === "SUCCESS" ? { not: "SUCCESS" } : "PENDING" },
-      data: {
-        status: next,
-        providerTxId: remote.transaction_id,
-        paidAt: next === "SUCCESS" ? new Date() : null,
-      },
-    });
-    if (result.count !== 1 || next !== "SUCCESS") return;
-
-    const user = await tx.user.findUniqueOrThrow({ where: { id: payment.userId } });
-    const now = Date.now();
-    const base = user.planExpiresAt && user.planExpiresAt.getTime() > now ? user.planExpiresAt.getTime() : now;
-    await tx.user.update({
-      where: { id: user.id },
-      data: { planId: payment.planId, planExpiresAt: new Date(base + PLAN_DAYS * DAY_MS) },
-    });
-    await tx.auditLog.create({
-      data: { action: "PLAN_ACTIVATED", entity: "User", detail: `${user.email} -> ${payment.planId} (${orderId})` },
-    });
-  });
-
-  return jsonOk({ ok: true, status: next });
 }

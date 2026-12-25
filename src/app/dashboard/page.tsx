@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getEffectivePlan } from "@/lib/plans";
+import { syncPendingPayments } from "@/lib/settle";
 import { Bars } from "@/components/Bars";
 import { DashboardClient, type KeyRow, type QrRow } from "./DashboardClient";
 
@@ -11,8 +12,11 @@ export const dynamic = "force-dynamic";
 const DAYS = 14;
 
 export default async function DashboardPage() {
-  const user = await getCurrentUser();
+  let user = await getCurrentUser();
   if (!user) redirect("/login");
+  await syncPendingPayments(user.id);
+  // Ambil ulang karena paket bisa saja baru diaktifkan.
+  user = await db.user.findUniqueOrThrow({ where: { id: user.id } });
 
   const plan = await getEffectivePlan(user);
   const qrs = await db.qrCode.findMany({
