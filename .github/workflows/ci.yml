@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Nilai dummy khusus CI. Bukan rahasia, dan tidak dipakai untuk layanan sungguhan.
+      APP_URL: https://example.com
+      ANALYTICS_SALT: ci-only-salt-not-a-secret
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+      MIDTRANS_SERVER_KEY: SB-Mid-server-ci-dummy
+      MIDTRANS_IS_PRODUCTION: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
