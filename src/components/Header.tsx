@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { ThemeToggle } from "./ThemeToggle";
 import { LogoutButton } from "./LogoutButton";
 
 export async function Header() {
@@ -7,7 +8,7 @@ export async function Header() {
   return (
     <header className="topbar">
       <div className="container topbar-inner">
-        <Link href="/" className="brand">QRimo</Link>
+        <Link href="/" className="brand"><i aria-hidden />QRimo</Link>
         <nav>
           <Link href="/generate">Generator</Link>
           <Link href="/pricing">Harga</Link>
@@ -16,6 +17,7 @@ export async function Header() {
           {user?.role === "ADMIN" ? <Link href="/admin">Admin</Link> : null}
         </nav>
         <div className="actions">
+          <ThemeToggle />
           {user ? (
             <>
               <span className="muted">{user.name}</span>

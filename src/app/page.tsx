@@ -23,23 +23,25 @@ const FAQ: [string, string][] = [
 export default function HomePage() {
   return (
     <div className="stack" style={{ marginTop: 24 }}>
-      <section className="card stack">
-        <span className="pill active" style={{ alignSelf: "flex-start" }}>ISO/IEC 18004 • Statis gratis selamanya</span>
-        <h1 style={{ fontSize: 36, lineHeight: 1.15 }}>Buat QR code yang bisa dipindai, lalu kelola tujuannya dari satu tempat.</h1>
-        <p className="muted" style={{ fontSize: 16 }}>
-          QR statis dibuat langsung di browser tanpa daftar. QR dinamis memberi Anda tautan yang bisa diubah dan dipantau.
-        </p>
-        <div className="row">
-          <Link className="btn" href="/generate">Buka generator QR</Link>
-          <Link className="btn ghost" href="/pricing">Lihat harga</Link>
+      <section className="hero">
+        <div>
+          <h1>Buat QR code yang bisa dipindai, lalu kelola tujuannya dari satu tempat.</h1>
+          <p className="muted" style={{ fontSize: 16 }}>
+            QR statis dibuat langsung di browser tanpa daftar, gratis selamanya. QR dinamis memberi Anda tautan yang bisa diubah dan dipantau.
+          </p>
+          <div className="row">
+            <Link className="btn" href="/generate">Buka generator QR</Link>
+            <Link className="btn ghost" href="/pricing">Lihat harga</Link>
+          </div>
         </div>
+        <div className="finder" aria-hidden />
       </section>
 
       <section className="stack">
         <h2>14 jenis QR</h2>
         <div className="grid-auto">
           {QR_TYPES.map((t) => (
-            <Link key={t.id} href={`/generate?type=${t.id}`} className="card" style={{ color: "var(--text)" }}>
+            <Link key={t.id} href={`/generate?type=${t.id}`} className="card tile">
               <strong>{t.label}</strong>
               <div className="muted" style={{ fontSize: 13 }}>{t.description}</div>
               {t.dynamic ? <span className="pill active" style={{ marginTop: 8, display: "inline-block" }}>Bisa dinamis</span> : null}
