@@ -9,6 +9,8 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // Sementara aktif untuk melacak error di browser. Bisa dimatikan setelah bug selesai.
+  productionBrowserSourceMaps: true,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
