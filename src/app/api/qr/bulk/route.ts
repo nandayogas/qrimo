@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   if (lines.length > MAX_ROWS) return jsonError(422, `Maksimal ${MAX_ROWS} baris per batch`);
 
   const errors: string[] = [];
-  const items = [];
+  const items: Parameters<typeof createDynamicCodes>[2] = [];
   lines.forEach((line, i) => {
     const idx = line.indexOf(",");
     if (idx < 1) {
