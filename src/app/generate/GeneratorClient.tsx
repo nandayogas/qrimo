@@ -287,8 +287,10 @@ export function GeneratorClient({ initialType }: { initialType: string }) {
         <div className="stack">
           <div className="card">
             <h2>Pratinjau</h2>
-            <div className="preview" ref={previewRef}>
+            <div className="preview">
               {!encoded.data && !encoded.error ? <span className="muted">{placeholder}</span> : null}
+              {/* Wadah canvas: isinya diatur manual oleh useEffect, jangan taruh elemen React di dalamnya. */}
+              <div ref={previewRef} style={{ width: "100%" }} hidden={!encoded.data} />
             </div>
             {encoded.error ? <div className="notice err">{encoded.error}</div> : null}
             {encoded.data ? (
